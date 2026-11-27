@@ -1,0 +1,48 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: ai-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:springlearn}
+    username: ${DB_USER:hari}
+    password: ${DB_PASSWORD:hari}
+  ai:
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      init:
+        pull-model-strategy: when_missing
+        timeout: 20m
+        chat:
+          include: true
+        embedding:
+          include: true
+      chat:
+        options:
+          model: ${OLLAMA_CHAT_MODEL:llama3.1:8b}
+          temperature: 0.1
+      embedding:
+        options:
+          model: ${OLLAMA_EMBEDDING_MODEL:nomic-embed-text}
+    vectorstore:
+      pgvector:
+        initialize-schema: true
+        index-type: HNSW
+        distance-type: COSINE_DISTANCE
+        dimensions: 768
+    mcp:
+      server:
+        name: employee-mcp
+        version: 1.0.0
+        type: SYNC
+        # SSE endpoint: http://localhost:8090/sse
+
+backend:
+  url: ${BACKEND_URL:http://localhost:8080}
+
+ai:
+  index:
+    refresh-ms: ${AI_INDEX_REFRESH_MS:300000}
+
+

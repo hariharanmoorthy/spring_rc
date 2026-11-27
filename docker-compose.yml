@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:15
+    image: pgvector/pgvector:pg15
     container_name: spring_rc_postgres
     environment:
       POSTGRES_DB: springlearn
@@ -95,6 +95,29 @@ services:
       retries: 10
       start_period: 5s
 
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: spring_rc_ai
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      OLLAMA_BASE_URL: http://host.containers.internal:11434
+      BACKEND_URL: http://app:8080
+    ports:
+      - "8090:8090"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      app:
+        condition: service_started
+    networks:
+      - app_network
+
   loadbalancer:
     build:
       context: ./loadbalancer
@@ -107,7 +130,11 @@ services:
       BACKEND_PORT: 8080
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      AI_HOST: ai-service
+      AI_PORT: 8090
     depends_on:
+      ai-service:
+        condition: service_started
       app:
         condition: service_started
       redis:

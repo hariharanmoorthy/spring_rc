@@ -19,8 +19,14 @@ public class EmployeeService {
         this.roleAssignmentProducer = roleAssignmentProducer;
     }
 
-    public List<Map<String, Object>> getAll() {
-        return employeeRepository.findAll();
+    private static final int MAX_PAGE_SIZE = 200;
+
+    public List<Map<String, Object>> getAll(int page, int size) {
+        if (page < 0) throw ExceptionUtil.badRequest("page must be >= 0");
+        if (size < 1 || size > MAX_PAGE_SIZE) {
+            throw ExceptionUtil.badRequest("size must be between 1 and " + MAX_PAGE_SIZE);
+        }
+        return employeeRepository.findAll(page, size);
     }
 
     public Map<String, Object> getById(int id) {
