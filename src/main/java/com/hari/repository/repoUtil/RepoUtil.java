@@ -42,9 +42,9 @@ public final class RepoUtil {
         cfg.setDriverClassName("org.postgresql.Driver");
 
         // Pool tuning — sensible defaults for a small service
-        cfg.setMaximumPoolSize(10);
+        cfg.setMaximumPoolSize(Integer.parseInt(env("DB_POOL_MAX", "10")));
         cfg.setMinimumIdle(2);
-        cfg.setConnectionTimeout(30_000);
+        cfg.setConnectionTimeout(Long.parseLong(env("DB_CONN_TIMEOUT_MS", "5000")));
         cfg.setIdleTimeout(600_000);
         cfg.setMaxLifetime(1_800_000);
         cfg.setConnectionTestQuery("SELECT 1");

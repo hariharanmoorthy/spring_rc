@@ -21,8 +21,10 @@ public class EmployeeController {
     }
 
     @GetMapping
-    public List<Map<String, Object>> getAll() {
-        return employeeService.getAll();
+    public List<Map<String, Object>> getAll(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return employeeService.getAll(page, size);
     }
 
     @GetMapping("/{id}")
@@ -49,12 +51,14 @@ public class EmployeeController {
     }
 
     @PutMapping(value = "/{employeeId}/assign-role")
-    public ResponseEntity<String> assignRole(@RequestBody AssignRoleRequest request) throws Exception {
-            employeeService.assignRole(request.employeeId(), request.roleId());
-            return ResponseEntity.status(HttpStatus.ACCEPTED)
-                    .body("Role assignment request queued for processing");
+    public ResponseEntity<String> assignRole(
+            @PathVariable int employeeId,
+            @RequestBody AssignRoleRequest request) {
+        employeeService.assignRole(employeeId, request.roleId());
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body("Role assignment request queued for processing");
     }
 
-    public record AssignRoleRequest(int employeeId, int roleId) {}
+    public record AssignRoleRequest(int roleId) {}
 }
 

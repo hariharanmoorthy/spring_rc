@@ -29,17 +29,26 @@ public class LoadBalancerController {
     private final int backendPort;
     private final AtomicInteger counter = new AtomicInteger(0);
     private final RestTemplate restTemplate;
+    private final RestTemplate aiRestTemplate;
+    private final String aiHost;
+    private final int aiPort;
     private final RateLimiterService rateLimiterService;
 
     public LoadBalancerController(@Value("${backend.host}") String backendHost,
                                    @Value("${backend.port}") int backendPort,
                                    @Value("${gateway.connect-timeout-ms:2000}") int connectTimeoutMs,
                                    @Value("${gateway.read-timeout-ms:5000}") int readTimeoutMs,
+                                   @Value("${ai.host:ai-service}") String aiHost,
+                                   @Value("${ai.port:8090}") int aiPort,
+                                   @Value("${ai.read-timeout-ms:60000}") int aiReadTimeoutMs,
                                    RateLimiterService rateLimiterService) {
         this.backendHost = backendHost;
         this.backendPort = backendPort;
+        this.aiHost = aiHost;
+        this.aiPort = aiPort;
         this.rateLimiterService = rateLimiterService;
         this.restTemplate = new RestTemplate(clientFactory(connectTimeoutMs, readTimeoutMs));
+        this.aiRestTemplate = new RestTemplate(clientFactory(connectTimeoutMs, aiReadTimeoutMs));
     }
 
     private static ClientHttpRequestFactory clientFactory(int connectTimeoutMs, int readTimeoutMs) {
@@ -65,9 +74,11 @@ public class LoadBalancerController {
                     rateLimitHeaders, HttpStatus.TOO_MANY_REQUESTS);
         }
 
+        boolean aiRoute = request.getRequestURI().startsWith("/api/ai/");
+        RestTemplate client = aiRoute ? aiRestTemplate : restTemplate;
         List<String> backends;
         try {
-            backends = resolveBackends();
+            backends = resolveBackends(aiRoute ? aiHost : backendHost, aiRoute ? aiPort : backendPort);
         } catch (UnknownHostException e) {
             log.error("Unable to resolve backend host '{}': {}", backendHost, e.getMessage());
             return new ResponseEntity<>("backend host unavailable",
@@ -94,7 +105,7 @@ public class LoadBalancerController {
             }
 
             HttpEntity<String> entity = new HttpEntity<>(body,headers);
-            ResponseEntity<String> response = restTemplate.exchange(url, method, entity, String.class);
+            ResponseEntity<String> response = client.exchange(url, method, entity, String.class);
 
             rateLimitHeaders.set("X-Upstream-Server", backend);
             rateLimitHeaders.set("X-Round-Robin-Index", String.valueOf(index + 1));
@@ -113,10 +124,10 @@ public class LoadBalancerController {
         }
     }
 
-    private List<String> resolveBackends() throws UnknownHostException {
-        InetAddress[] addresses = InetAddress.getAllByName(backendHost);
+    private List<String> resolveBackends(String host, int port) throws UnknownHostException {
+        InetAddress[] addresses = InetAddress.getAllByName(host);
         return Arrays.stream(addresses)
-                .map(a -> "http://" + a.getHostAddress() + ":" + backendPort)
+                .map(a -> "http://" + a.getHostAddress() + ":" + port)
                 .toList();
     }
 

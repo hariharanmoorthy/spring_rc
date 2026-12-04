@@ -20,8 +20,6 @@ public class RoleAssignmentProducer {
 
     public void publish(int employeeId, int roleId) {
         AssignRoleEvent event = new AssignRoleEvent(employeeId, roleId);
-        // Key by employeeId so all events for the same employee land on the
-        // same partition and are processed in order.
         kafkaTemplate.send(KafkaConfig.ROLE_ASSIGNMENT_TOPIC, String.valueOf(employeeId), event)
                 .whenComplete((result, ex) -> {
                     if (ex != null) {

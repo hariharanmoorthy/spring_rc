@@ -40,9 +40,15 @@ public class RoleAssignmentConsumer {
                 event.eventId(), event.employeeId(), event.roleId());
         try {
             Map<String, Object> employee = employeeRepository.findById(event.employeeId());
-            if (employee.get("role_id") != null) {
+            Object existing = employee.get("role_id");
+            if (existing instanceof Number n && n.intValue() == event.roleId()) {
+                log.info("Event {} already applied (employee={}, role={}); skipping.",
+                        event.eventId(), event.employeeId(), event.roleId());
+                return;
+            }
+            if (existing != null) {
                 throw ExceptionUtil.badRequest(
-                        "Employee " + event.employeeId() + " already has a role assigned");
+                        "Employee " + event.employeeId() + " already has a different role assigned");
             }
             employeeRepository.assignRole(event.employeeId(), event.roleId());
             log.info("Successfully assigned role {} to employee {} (event {})",

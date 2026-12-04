@@ -114,7 +114,7 @@ public class KafkaConfig {
         config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         // Only commit the offset once the listener completes successfully.
         config.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
-        config.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 1);
+        config.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 50);
         // The blocking retry loop below (FixedBackOff, UNLIMITED_ATTEMPTS)
         // runs synchronously on the poll thread. If a DB outage lasts longer
         // than max.poll.interval.ms (default 300_000ms/5min), the broker

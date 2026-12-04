@@ -12,7 +12,7 @@ import java.util.Optional;
 @Repository
 public class EmployeeRepository {
     private static final String FETCH_ALL =
-            "SELECT e.id, e.name, e.salary, r.name as role_name FROM employee e left join role r on r.id=e.role_id ORDER BY e.id";
+            "SELECT e.id, e.name, e.salary, r.name as role_name FROM employee e left join role r on r.id=e.role_id ORDER BY e.id LIMIT ? OFFSET ?";
 
     private static final String FETCH_BY_ID =
             "SELECT id, name, salary, role_id FROM employee WHERE id = ?";
@@ -30,22 +30,34 @@ public class EmployeeRepository {
             "SELECT COUNT(*) AS cnt FROM employee WHERE id = ?";
 
     private static final String ASSIGN_ROLE =
-            "UPDATE employee SET role_id = ? WHERE id = ? RETURNING id, name, salary, role_id";
+            "UPDATE employee SET role_id = ? WHERE id = ? AND role_id IS NULL RETURNING id, name, salary, role_id";
 
     public void assignRole(int employeeId, int roleId) {
         try {
             Map<String, Object> row = RepoUtil.executeQuery(ASSIGN_ROLE, roleId, employeeId);
-            if (row.isEmpty()) throw ExceptionUtil.notFound("Employee not found with ID: " + employeeId);
+            if (row.isEmpty()) {
+                // Either the employee doesn't exist (findById throws 404) or already has a role.
+                Object existing = findById(employeeId).get("role_id");
+                // Redelivered event that already succeeded: treat as success (idempotent).
+                if (existing instanceof Number n && n.intValue() == roleId) return;
+                throw ExceptionUtil.badRequest("Employee " + employeeId + " already has a different role assigned");
+            }
         } catch (exception.AppException ae) {
             throw ae;
         } catch (Exception e) {
+            // Foreign key violation (SQLState 23503): the role doesn't exist. Permanent, don't retry.
+            for (Throwable t = e; t != null; t = t.getCause()) {
+                if (t instanceof java.sql.SQLException sql && "23503".equals(sql.getSQLState())) {
+                    throw ExceptionUtil.notFound("Role not found with ID: " + roleId);
+                }
+            }
             throw new RuntimeException("Error assigning role to employee in the database", e);
         }
     }
 
-    public List<Map<String, Object>> findAll() {
+    public List<Map<String, Object>> findAll(int page, int size) {
         try {
-            return RepoUtil.fetchQuery(FETCH_ALL);
+            return RepoUtil.fetchQuery(FETCH_ALL, size, (long) page * size);
         } catch (Exception e) {
             throw ExceptionUtil.internalError("Failed to fetch employees");
         }
@@ -78,7 +90,6 @@ public class EmployeeRepository {
 
     public Map<String, Object> update(int id, EmployeeRequest req) {
         validateRequest(req);
-        assertExists(id);
         try {
             Map<String, Object> row = RepoUtil.executeQuery(UPDATE, req.getName(), req.getSalary(), id);
             if (row.isEmpty()) throw ExceptionUtil.notFound("Employee not found with ID: " + id);
@@ -91,7 +102,6 @@ public class EmployeeRepository {
     }
 
     public Map<String, Object> delete(int id) {
-        assertExists(id);
         try {
             Map<String, Object> row = RepoUtil.executeQuery(DELETE, id);
             if (row.isEmpty()) throw ExceptionUtil.notFound("Employee not found with ID: " + id);
@@ -116,6 +126,7 @@ public class EmployeeRepository {
             throw ExceptionUtil.internalError("Existence check failed for ID: " + id);
         }
     }
+
 
     private void validateRequest(EmployeeRequest req) {
         if (req == null) {
